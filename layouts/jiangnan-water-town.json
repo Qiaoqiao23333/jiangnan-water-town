@@ -1,0 +1,104 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Jiangnan Water Town",
+  "titlebar": "none",
+  "traffic_lights": [14, 13],
+  "background": "#1f2a2c",
+  "terminal_padding": [10, 8],
+  "options": {
+    "split": {
+      "kind": "choice",
+      "label": "Town and desk",
+      "description": "How the water town and the terminal desk share the width.",
+      "default": "balanced",
+      "choices": [
+        { "value": "balanced", "label": "Balanced" },
+        { "value": "office", "label": "Bigger town" },
+        { "value": "desk", "label": "Bigger desk" }
+      ],
+      "set": {
+        "balanced": { "office": { "size": { "weight": 3 } }, "desk": { "size": { "weight": 2 } } },
+        "office": { "office": { "size": { "weight": 4 } }, "desk": { "size": { "weight": 1.5 } } },
+        "desk": { "office": { "size": { "weight": 2 } }, "desk": { "size": { "weight": 3 } } }
+      }
+    }
+  },
+  "children": [
+    {
+      "id": "top",
+      "type": "block",
+      "size": { "px": 40 },
+      "window_drag": true,
+      "content": { "mod": "jiangnan-water-town", "props": { "role": "top" } }
+    },
+    {
+      "id": "body",
+      "type": "row",
+      "divider": { "width": 1, "color": "#4f6b68", "hover": "accent", "active": "accent" },
+      "children": [
+        {
+          "id": "office",
+          "type": "block",
+          "size": { "weight": 3 },
+          "min": 300,
+          "content": { "mod": "jiangnan-water-town", "props": { "role": "office" } }
+        },
+        {
+          "id": "desk",
+          "type": "column",
+          "size": { "weight": 2 },
+          "min": 340,
+          "padding": 8,
+          "gap": 6,
+          "background": "#1f2a2c",
+          "resizable": false,
+          "children": [
+            {
+              "id": "desk-head",
+              "type": "block",
+              "size": { "px": 40 },
+              "content": { "mod": "jiangnan-water-town", "props": { "role": "desk" } }
+            },
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 6,
+                  "radius": 10,
+                  "background": "background",
+                  "lone": true,
+                  "border": { "width": 2, "color": "#3a2a1e" },
+                  "focus": { "width": 2, "color": "#d9b25a" },
+                  "header": {
+                    "content": { "mod": "pane" },
+                    "height": 30,
+                    "position": "top",
+                    "reveal": "always"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "people",
+          "type": "block",
+          "size": { "px": 290 },
+          "min": 240,
+          "max": 420,
+          "content": { "mod": "jiangnan-water-town", "props": { "role": "people" } }
+        }
+      ]
+    },
+    {
+      "id": "bar",
+      "type": "block",
+      "size": { "px": 52 },
+      "window_drag": true,
+      "content": { "mod": "jiangnan-water-town", "props": { "role": "bar" } }
+    }
+  ]
+}
