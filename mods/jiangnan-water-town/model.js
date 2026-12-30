@@ -53,7 +53,7 @@ const urgency = (a, b) => (RANK[b.status] ?? 0) - (RANK[a.status] ?? 0) || (a.se
 
 // The whole town for this moment. `mem` = saved plot assignment (see town.js assignPlots).
 // People carry g (ground u, v) and pt (scene px of the feet) = project(g).
-export function plan(agents, spaces, mem, { focusedAgent = null, now = 0 } = {}) {
+export function plan(agents, spaces, mem, { focusedAgent = null, now = 0, machines = undefined } = {}) {
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const spaceIdx = new Map(spaces.map((s, i) => [s.id, i]));
   const proj = new Map();
@@ -71,6 +71,54 @@ export function plan(agents, spaces, mem, { focusedAgent = null, now = 0 } = {})
   const live = [...proj.keys()].filter((k) => k !== "admin");
   const next = assignPlots(live, mem, now);
   const districts = districtsFor(next.map);
+  // 3.6.1: a finished project leaves the town with its people (house / field, name plate, tables,
+  // its agents and their bubbles). Herdr has no project status and its space status ranks done
+  // above working, so this is judged per place (one space id) from every agent AND every tab's own
+  // status: finished = at least one agent done, nothing working / blocked / unknown, and no tab
+  // reporting a state its listed agents do not explain (e.g. a tab working whose agent is not in
+  // agents()). Idle agents and plain shells (tab status null / idle) never hold it back.
+  // Machines: each place remembers the machines it lives on (mem.home). While any of them is not
+  // "ready" in machines() (loading / unavailable / not listed) nothing is newly judged finished
+  // and a finished place is shown again (note kept): its agents may just be out of sight.
+  // Once seen finished the place is kept in mem.done, so it stays away after done → idle; working
+  // or blocked brings it back on its own plot (the plot stays reserved in mem.map, nothing moves).
+  // `machines` omitted = caller has no machine info (old callers): every machine counts as ready.
+  const mState = new Map();
+  if (Array.isArray(machines)) for (const m of machines) if (m && typeof m === "object") mState.set(m.name ?? null, m.layout);
+  const ready = (m) => !Array.isArray(machines) || (mState.has(m) ? mState.get(m) === "ready" : m == null);
+  const stOf = new Map();
+  for (const a of agents) { const k = keyOfAgent(a); if (!stOf.has(k)) stOf.set(k, []); stOf.get(k).push(statusOf(a.status)); }
+  const doneInTab = new Set(agents.filter((a) => statusOf(a.status) === "done").map((a) => a.tab));
+  const mem0 = mem && typeof mem === "object" ? mem : {};
+  const done0 = mem0.done && typeof mem0.done === "object" ? mem0.done : {};
+  const home0 = mem0.home && typeof mem0.home === "object" ? mem0.home : {};
+  const doneMem = {};
+  const homeMem = {};
+  const finished = new Set();
+  const held = new Set(); // shown only because it could not be confirmed finished
+  for (const k of Object.keys(next.map)) {
+    const sps = proj.get(k) ?? [];
+    const cur = new Set(sps.map((s) => s.machine ?? null));
+    for (const a of agents) if (!spaceById.has(a.space) && keyOfAgent(a) === k && typeof a.space === "string" && a.space.includes("/")) cur.add(a.space.split("/")[0]);
+    const prev = Array.isArray(home0[k]) ? home0[k].filter((m) => m === null || typeof m === "string") : [];
+    const home = new Set([...cur, ...prev.filter((m) => !cur.has(m) && !ready(m))]); // a ready machine without its space really closed it
+    if (home.size) homeMem[k] = [...home].sort((x, y) => String(x).localeCompare(String(y)));
+    const st = [...(stOf.get(k) ?? [])];
+    let unexplained = false;
+    for (const s of sps) for (const t of s.tabs ?? []) {
+      if (t?.status == null) continue;
+      const ts = statusOf(t.status);
+      if (ts === "idle") continue;
+      if (ts === "done") { if (!doneInTab.has(t.id)) unexplained = true; continue; }
+      st.push(ts); // working / blocked / unknown in a tab counts even if its agent is not listed
+    }
+    const had = Number.isFinite(done0[k]) ? done0[k] : null;
+    const offline = [...home].some((m) => !ready(m));
+    if (st.some((x) => x === "working" || x === "blocked")) continue; // reactivated: note dropped
+    if (st.includes("unknown") || unexplained || offline) { if (had != null) { doneMem[k] = had; held.add(k); } continue; }
+    if (st.includes("done")) { doneMem[k] = had ?? now; finished.add(k); }
+    else if (had != null) { doneMem[k] = had; finished.add(k); }
+  }
 
   const mkCompound = (key, e) => {
     const sp = proj.get(key) ?? [];
@@ -89,13 +137,15 @@ export function plan(agents, spaces, mem, { focusedAgent = null, now = 0 } = {})
       working: 0, blocked: 0, done: 0, idle: 0, agents: 0, tables: [], moreTabs: 0,
     };
   };
-  const compounds = Object.entries(next.map).map(([k, e]) => mkCompound(k, e)).sort((a, b) => a.plot - b.plot);
+  const compounds = Object.entries(next.map).filter(([k]) => !finished.has(k)).map(([k, e]) => mkCompound(k, e)).sort((a, b) => a.plot - b.plot);
   const admin = mkCompound("admin", null);
   const byKey = new Map([...compounds, admin].map((c) => [c.key, c]));
 
   const people = [];
   const overflow = [];
-  const roster = new Set(agents.map(charOf));
+  const gone = agents.filter((a) => finished.has(keyOfAgent(a))); // left with their finished place
+  agents = agents.filter((a) => !finished.has(keyOfAgent(a)));
+  const roster = new Set([...agents, ...gone].map(charOf));
   const missing = ROSTER.filter((c) => !roster.has(c));
   const person = (a, extra) => ({ key: a.address, agent: a, char: charOf(a), status: statusOf(a.status), name: displayName(a), focused: a.address === focusedAgent || Boolean(a.focused), project: keyOfAgent(a), ...extra, pt: extra.g ? project(...extra.g) : null });
 
@@ -182,7 +232,7 @@ export function plan(agents, spaces, mem, { focusedAgent = null, now = 0 } = {})
   const labels = labelsFor(agents);
   for (const p of all) p.label = p.agent ? labels.get(p.agent.address) : `${p.name}（未连接）`;
   people.sort((p, q) => p.g[0] + p.g[1] - (q.g[0] + q.g[1]) || p.pt[0] - q.pt[0]);
-  return { people, overflow, compounds, admin, mem: next, districts, mapH: mapHeight(districts) };
+  return { people, overflow, compounds, admin, mem: { ...next, done: doneMem, home: homeMem }, districts, mapH: mapHeight(districts), finished: [...finished], held: [...held], gone };
 }
 
 // ---------- viewport ----------

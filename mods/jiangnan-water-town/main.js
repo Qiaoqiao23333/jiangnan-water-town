@@ -7,7 +7,7 @@
 // between runs; every real tab with agents at work gets a table; idle agents walk to the public
 // teahouse. Beside it: a desk with the real terminal, People | Activity | Spaces, and a bar.
 //
-// Data: agents(), spaces() with their tabs, focused(), terminals() only for recorded `parent`
+// Data: agents(), spaces() with their tabs, machines() (layout state only), focused(), terminals() only for recorded `parent`
 // links, and this mod's own localStorage (plot assignment, zoom, panel tab, activity feed).
 // Never terminal text, files, the network or programs. Status bubbles show status changes
 // only: Herdr reports no speech.
@@ -16,7 +16,7 @@
 // new-menu popup.
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, spaces, focused, terminals, run, props, settings, window, openOverlay, notify, layouts, checking } from "herdr";
+import { agents, spaces, machines, focused, terminals, run, props, settings, window, openOverlay, notify, layouts, checking } from "herdr";
 import {
   W, META, STATUS, ROSTER, STYLE_BY_ID, ZOOMS, PLATE, BUBBLE,
   plan, drawList, drawnDistricts, mapHeight, project, counts, grouped, helpers, helperStatus, statusOf, charOf, displayName,
@@ -24,7 +24,7 @@ import {
   view, camFor, districtTop, districtHeight, districtName,
 } from "./model.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = "3.6.1";
 
 const MOD = "mods/jiangnan-water-town";
 const A = `${MOD}/assets`;
@@ -41,7 +41,7 @@ const DOT = { working: "#6fdc6a", blocked: "#ff6b5a", done: "#3ddc97", idle: "#c
 const FLASH = { working: "▶ 开始工作", idle: "☕ 歇一会", done: "✓ 完成", blocked: "✋ 需要你", came: "＋ 到了" };
 const FLASH_MS = 7000;
 // What decides whether the saved assignment changed: plots, styles, and which are live.
-const stripLast = (m, now) => Object.fromEntries(Object.entries(m?.map ?? {}).map(([k, e]) => [k, [e.plot, e.style, e.alt, e.last === now]]));
+const stripLast = (m, now) => ({ ...Object.fromEntries(Object.entries(m?.map ?? {}).map(([k, e]) => [k, [e.plot, e.style, e.alt, e.last === now]])), "#done": Object.keys(m?.done ?? {}).sort(), "#home": m?.home ?? {} }); // 3.6.1: finished places and their machines are saved too
 
 const pad2 = (n) => String(n).padStart(2, "0");
 const zoom = () => Number(settings()?.zoom) || 1;
@@ -205,7 +205,10 @@ export default class JiangnanWaterTown extends View {
     const f = focused();
     const now = Date.now();
     if (!checking()) this.noticeChanges(list);
-    const r = plan(list, sp, this.mem, { focusedAgent: f?.agent ?? null, now });
+    // 3.6.1: real machine layout states (ready / loading / unavailable) so a place on a machine
+    // that is out of sight is never judged finished; unreadable → [] (only this computer counts as ready)
+    const ms = (() => { try { const m = machines(); return Array.isArray(m) ? m : []; } catch { return []; } })();
+    const r = plan(list, sp, this.mem, { focusedAgent: f?.agent ?? null, now, machines: ms });
     // keep compounds where they are: save the assignment when it changes (never during check)
     const memJson = JSON.stringify(stripLast(r.mem, now));
     if (memJson !== this.memJson) {

@@ -36,13 +36,33 @@ the two copied items.
 
 ## What it touches
 
-- **Reads** only Herdr's live agents, spaces, tabs, focus and terminal parent links.
+- **Reads** only Herdr's live agents, spaces, tabs, machine layout states, focus and terminal parent links.
 - **Runs** Herdr commands only when you click (select a space or tab, focus an agent,
   toggle the desk or People panel, new space, switch back to `main`, window buttons) and
   opens Herdr's built-in `new-menu` popup.
 - **Stores** the place assignment, zoom, panel tab and activity feed in the mod's own
   `localStorage`.
 - **Never** reaches the network, runs programs, reads files or reads terminal text.
+
+## Finished projects leave the town (3.6.1)
+
+When every agent in a space is done (or done and then idle) and none of its tabs is still
+working, blocked or in an unknown state, that place leaves the town together with its people:
+the building or field, its name plate, its tables, its agents and their bubbles. The plot stays
+empty and reserved, so no other place moves. If work starts there again (an agent goes back to
+working or needs you), the place comes back on the same plot.
+
+- Herdr has no project status, so the mod judges each space from its agents' statuses and each
+  tab's own status. It never uses the space's summary status.
+- A space where every agent is idle and none was ever done is waiting, not finished. It stays.
+  Idle agents and plain shells never hold a finished place back.
+- When the state is unclear, the place stays visible: an unknown status, a tab that reports
+  work with no agent listed for it, or a machine that is loading or unavailable in
+  `machines()`. Once the machine is ready and nothing is running there, the place leaves again.
+- The People, Activity and Spaces panels and the bar don't change. Finished agents are still
+  listed there.
+- The mod stores which places are finished, and the machine each place lives on, in the same
+  `plots` entry of its `localStorage`. 1.0.0 data loads unchanged.
 
 ## Files
 
