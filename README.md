@@ -9,6 +9,16 @@ the town.
 
 The screenshot uses fictional demo data.
 
+## Expanded town: 12 projects
+
+The layout automatically grows into additional districts as new Herdr spaces are added. This illustration uses 12 fictional projects and 28 simulated agents across three districts. It is a rendered simulation, not a live workspace screenshot.
+
+![Three-district simulation of 12 projects](jiangnan-12-overview.png)
+
+[View the continuous town map](jiangnan-12-full.png) · [Browse the 30 architectural and landscape variants](jiangnan-design-catalogue.png)
+
+The current layout includes 15 base styles, each with two visual variants: courtyards, houses, workshops, fields, gardens and markets. The layout may reuse styles as more projects are added.
+
 ## Install
 
 Copy the files into your Herdr home (normally `~/.config/herdr-app/`), check the mod, then
@@ -42,4 +52,5 @@ the two copied items.
   - `model.js` and `town.js`: pure planning and geometry.
   - `assets/`: 110 original, code-generated SVGs with no bitmaps and no text.
 - `RECIPE.md`: the brief to rebuild it from scratch.
-- `preview.png`: the screenshot.
+- `preview.png`: the original screenshot.
+- `jiangnan-12-overview.png`, `jiangnan-12-full.png`, `jiangnan-design-catalogue.png`: fictional demonstration images.
